@@ -52,6 +52,7 @@ export interface SpaceConfig {
 	description?: string; // Space description
 	createdAt?: number; // Creation timestamp
 	pluginToggles?: Record<string, boolean>; // Per-space community plugin enable/disable
+	styleSettings?: Record<string, unknown>; // Per-space Style Settings plugin config
 }
 
 export interface ContextWorkspacesSettings {
