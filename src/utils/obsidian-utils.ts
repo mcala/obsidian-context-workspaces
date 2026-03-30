@@ -633,6 +633,106 @@ export function getOriginalObsidianThemeMode(): ThemeMode | null {
 	return originalObsidianThemeMode;
 }
 
+// ===== Style Settings Plugin Management =====
+
+interface StyleSettingsPlugin {
+	loadData(): Promise<Record<string, unknown> | null>;
+	saveData(data: Record<string, unknown>): Promise<void>;
+}
+
+/**
+ * Get the Style Settings community plugin instance, if installed and enabled.
+ */
+function getStyleSettingsPlugin(app: App): StyleSettingsPlugin | null {
+	// @ts-expect-error - Obsidian internal API access
+	const plugins = app.plugins as {
+		plugins?: Record<string, StyleSettingsPlugin>;
+		enabledPlugins?: Set<string>;
+	} | undefined;
+	if (!plugins?.enabledPlugins?.has('obsidian-style-settings')) {
+		return null;
+	}
+	return plugins.plugins?.['obsidian-style-settings'] ?? null;
+}
+
+/**
+ * Check whether the Style Settings plugin is installed and enabled.
+ */
+export function isStyleSettingsEnabled(app: App): boolean {
+	return getStyleSettingsPlugin(app) !== null;
+}
+
+/**
+ * Read the current Style Settings configuration.
+ * Returns null if the plugin is not installed/enabled or has no data.
+ */
+export async function readStyleSettings(
+	app: App,
+): Promise<Record<string, unknown> | null> {
+	const plugin = getStyleSettingsPlugin(app);
+	if (!plugin) return null;
+
+	try {
+		const data = await plugin.loadData();
+		return data ?? null;
+	} catch (error) {
+		console.error('Failed to read Style Settings data:', error);
+		return null;
+	}
+}
+
+/**
+ * Write Style Settings configuration and trigger a CSS refresh so changes
+ * take effect immediately.
+ */
+export async function writeStyleSettings(
+	app: App,
+	data: Record<string, unknown>,
+): Promise<void> {
+	const plugin = getStyleSettingsPlugin(app);
+	if (!plugin) return;
+
+	try {
+		await plugin.saveData(data);
+
+		// Trigger CSS refresh so Style Settings re-applies its variables
+		const workspace = app.workspace as { trigger?: (event: string) => void };
+		if (workspace.trigger) {
+			workspace.trigger('css-change');
+		}
+	} catch (error) {
+		console.error('Failed to write Style Settings data:', error);
+	}
+}
+
+/**
+ * Store for original Style Settings backup (before any space-specific changes).
+ */
+let originalStyleSettings: Record<string, unknown> | null = null;
+
+/**
+ * Backup current Style Settings state (called once on plugin load).
+ */
+export async function backupStyleSettings(app: App): Promise<void> {
+	if (originalStyleSettings !== null) return;
+	originalStyleSettings = await readStyleSettings(app);
+}
+
+/**
+ * Restore original Style Settings (for spaces without custom style settings).
+ */
+export async function restoreStyleSettings(app: App): Promise<void> {
+	if (originalStyleSettings === null) return;
+	await writeStyleSettings(app, originalStyleSettings);
+}
+
+/**
+ * Clear the Style Settings backup.
+ */
+export function clearStyleSettingsBackup(): void {
+	originalStyleSettings = null;
+}
+
 // ===== Community Plugin Management =====
 
 interface CommunityPluginManifest {

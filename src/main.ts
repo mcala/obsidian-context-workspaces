@@ -7,20 +7,26 @@ import { needsDeletionDetection, safeDeletionDetection } from './utils/deletion-
 import {
 	applyPluginToggles,
 	applySpaceTheme,
+	backupStyleSettings,
 	backupThemeState,
+	clearStyleSettingsBackup,
 	clearThemeStateBackup,
 	createObsidianWorkspace,
 	deleteObsidianWorkspace,
 	getExistingWorkspaces,
 	getObsidianWorkspaceNames,
 	getWorkspacesPlugin,
+	isStyleSettingsEnabled,
 	isWorkspacesPluginEnabled,
 	loadWorkspaceState,
+	readStyleSettings,
 	removeWorkspaceLoadMonitoring,
+	restoreStyleSettings,
 	restoreThemeStateSync,
 	saveWorkspaceState,
 	setupWorkspaceLoadMonitoring,
 	updateObsidianWorkspaceName,
+	writeStyleSettings,
 } from './utils/obsidian-utils';
 import {
 	generateSpaceId,
@@ -128,19 +134,24 @@ export default class ContextWorkspacesPlugin extends Plugin {
 
 		// Clear stale backup from previous session, then capture fresh state
 		clearThemeStateBackup();
+		clearStyleSettingsBackup();
 		backupThemeState(this.app);
 
-		// Apply current space theme and plugin toggles on load
+		// Apply current space theme, style settings, and plugin toggles on load
 		setTimeout(() => {
-			try {
-				this.applyCurrentSpaceTheme();
-				const currentSpace = this.settings.spaces[this.settings.currentSpaceId];
-				if (currentSpace?.pluginToggles) {
-					void applyPluginToggles(this.app, currentSpace.pluginToggles);
+			void (async () => {
+				try {
+					await backupStyleSettings(this.app);
+					this.applyCurrentSpaceTheme();
+					const currentSpace = this.settings.spaces[this.settings.currentSpaceId];
+					await this.applySpaceStyleSettings(currentSpace);
+					if (currentSpace?.pluginToggles) {
+						await applyPluginToggles(this.app, currentSpace.pluginToggles);
+					}
+				} catch (error) {
+					console.error('Failed to apply current space settings on load:', error);
 				}
-			} catch (error) {
-				console.error('Failed to apply current space settings on load:', error);
-			}
+			})();
 		}, 1000); // Delay to ensure Obsidian is fully loaded
 	}
 
@@ -150,6 +161,9 @@ export default class ContextWorkspacesPlugin extends Plugin {
 
 		// Restore original Obsidian theme synchronously before unloading
 		restoreThemeStateSync(this.app);
+
+		// Restore original Style Settings (async, best-effort on unload)
+		void restoreStyleSettings(this.app);
 
 		// Clear timeouts
 		clearTimeout(this.layoutChangeTimeout);
@@ -247,8 +261,9 @@ export default class ContextWorkspacesPlugin extends Plugin {
 		this.switchingToSpaceId = spaceId;
 
 		try {
-			// Save current space state
+			// Save current space state (including Style Settings)
 			this.saveCurrentSpaceState();
+			await this.saveCurrentStyleSettings();
 
 			// Switch to new space
 			this.settings.currentSpaceId = spaceId;
@@ -266,6 +281,9 @@ export default class ContextWorkspacesPlugin extends Plugin {
 			} else {
 				restoreThemeStateSync(this.app);
 			}
+
+			// Apply Style Settings for the new space
+			await this.applySpaceStyleSettings(space);
 
 			// Apply plugin toggles
 			if (space?.pluginToggles && Object.keys(space.pluginToggles).length > 0) {
@@ -506,6 +524,46 @@ export default class ContextWorkspacesPlugin extends Plugin {
 			}
 		} else {
 			restoreThemeStateSync(this.app);
+		}
+	}
+
+	/**
+	 * Save current Style Settings into the current space's config.
+	 */
+	async saveCurrentStyleSettings(): Promise<void> {
+		if (!isStyleSettingsEnabled(this.app)) return;
+
+		const currentSpaceId = this.settings.currentSpaceId;
+		const currentSpace = this.settings.spaces[currentSpaceId];
+		if (!currentSpace) return;
+
+		try {
+			const data = await readStyleSettings(this.app);
+			if (data) {
+				currentSpace.styleSettings = data;
+				await this.saveSettings();
+			}
+		} catch (error) {
+			console.error('Failed to save Style Settings for space:', error);
+		}
+	}
+
+	/**
+	 * Apply a space's Style Settings, or restore the original if the space has none.
+	 */
+	async applySpaceStyleSettings(
+		space: { styleSettings?: Record<string, unknown> } | undefined,
+	): Promise<void> {
+		if (!isStyleSettingsEnabled(this.app)) return;
+
+		try {
+			if (space?.styleSettings) {
+				await writeStyleSettings(this.app, space.styleSettings);
+			} else {
+				await restoreStyleSettings(this.app);
+			}
+		} catch (error) {
+			console.error('Failed to apply Style Settings for space:', error);
 		}
 	}
 
