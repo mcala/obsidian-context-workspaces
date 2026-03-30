@@ -39,6 +39,7 @@ export function parseSpaceData(input: string): {
 	description?: string;
 	theme?: string;
 	themeMode?: ThemeMode;
+	pluginToggles?: Record<string, boolean>;
 } {
 	try {
 		const parsed = JSON.parse(input);
@@ -48,6 +49,7 @@ export function parseSpaceData(input: string): {
 			description: parsed.description,
 			theme: (parsed.theme ?? '').trim() || undefined,
 			themeMode: parsed.themeMode as ThemeMode | undefined,
+			pluginToggles: parsed.pluginToggles,
 		};
 	} catch {
 		// Legacy format compatibility

@@ -5,6 +5,7 @@ import type { ContextWorkspacesSettings } from './types';
 import { DEFAULT_SETTINGS } from './types';
 import { needsDeletionDetection, safeDeletionDetection } from './utils/deletion-detection-utils';
 import {
+	applyPluginToggles,
 	applySpaceTheme,
 	backupThemeState,
 	clearThemeStateBackup,
@@ -129,12 +130,16 @@ export default class ContextWorkspacesPlugin extends Plugin {
 		clearThemeStateBackup();
 		backupThemeState(this.app);
 
-		// Apply current space theme on load
+		// Apply current space theme and plugin toggles on load
 		setTimeout(() => {
 			try {
 				this.applyCurrentSpaceTheme();
+				const currentSpace = this.settings.spaces[this.settings.currentSpaceId];
+				if (currentSpace?.pluginToggles) {
+					void applyPluginToggles(this.app, currentSpace.pluginToggles);
+				}
 			} catch (error) {
-				console.error('Failed to apply current space theme on load:', error);
+				console.error('Failed to apply current space settings on load:', error);
 			}
 		}, 1000); // Delay to ensure Obsidian is fully loaded
 	}
@@ -262,6 +267,15 @@ export default class ContextWorkspacesPlugin extends Plugin {
 				restoreThemeStateSync(this.app);
 			}
 
+			// Apply plugin toggles
+			if (space?.pluginToggles && Object.keys(space.pluginToggles).length > 0) {
+				try {
+					await applyPluginToggles(this.app, space.pluginToggles);
+				} catch (error) {
+					console.error('Failed to apply plugin toggles:', error);
+				}
+			}
+
 			// Load new space state
 			await this.loadSpaceState(spaceId);
 
@@ -354,7 +368,8 @@ export default class ContextWorkspacesPlugin extends Plugin {
 		const spaceData = await this.promptForSpaceName();
 		if (!spaceData) return;
 
-		const { name, icon, description, theme, themeMode } = parseSpaceData(spaceData);
+		const { name, icon, description, theme, themeMode, pluginToggles } =
+			parseSpaceData(spaceData);
 		const spaceId = generateSpaceId(name, this.settings.spaces);
 
 		// Create space in our settings
@@ -365,6 +380,7 @@ export default class ContextWorkspacesPlugin extends Plugin {
 			autoSave: true,
 			theme: theme || undefined,
 			themeMode: themeMode || 'system',
+			pluginToggles,
 		};
 
 		this.settings.spaceOrder.push(spaceId);

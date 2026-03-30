@@ -9,6 +9,7 @@ import {
 	getAvailableThemes,
 	getCurrentTheme,
 	getCurrentThemeModeForUI,
+	getInstalledCommunityPlugins,
 } from '../utils/obsidian-utils';
 import { EmojiPicker } from './EmojiPicker';
 
@@ -44,6 +45,13 @@ export const SpaceEditModal: React.FC<SpaceEditModalProps> = ({
 	);
 	const [showEmojiPicker, setShowEmojiPicker] = useState(false);
 	const [availableThemes, setAvailableThemes] = useState<string[]>([]);
+	const [pluginToggles, setPluginToggles] = useState<Record<string, boolean>>(
+		space?.pluginToggles || {},
+	);
+	const [installedPlugins, setInstalledPlugins] = useState<
+		{ id: string; name: string; enabled: boolean }[]
+	>([]);
+	const [showPluginToggles, setShowPluginToggles] = useState(false);
 	const nameInputRef = useRef<HTMLInputElement>(null);
 	const emojiPickerRef = useRef<HTMLDivElement>(null);
 
@@ -66,6 +74,11 @@ export const SpaceEditModal: React.FC<SpaceEditModalProps> = ({
 			
 			setThemeMode(space?.themeMode || 'system');
 			setAvailableThemes(getAvailableThemes(app as App));
+			setPluginToggles(space?.pluginToggles || {});
+			setInstalledPlugins(getInstalledCommunityPlugins(app as App));
+			setShowPluginToggles(
+				Object.keys(space?.pluginToggles || {}).length > 0,
+			);
 
 			if (nameInputRef.current) {
 				nameInputRef.current.focus();
@@ -118,6 +131,8 @@ export const SpaceEditModal: React.FC<SpaceEditModalProps> = ({
 			updatedSpace.theme = themeToSave;
 			updatedSpace.themeMode = themeMode;
 			updatedSpace.description = description.trim() || undefined;
+			updatedSpace.pluginToggles =
+				Object.keys(pluginToggles).length > 0 ? pluginToggles : undefined;
 
 			await plugin.saveSettings();
 			void plugin.updateSidebarSpaces();
@@ -287,6 +302,93 @@ export const SpaceEditModal: React.FC<SpaceEditModalProps> = ({
 							rows={3}
 						/>
 					</div>
+
+					{/* Plugin toggles */}
+					{installedPlugins.length > 0 && (
+						<div className="obsidian-context-workspaces-plugin-toggles">
+							<button
+								type="button"
+								className="obsidian-context-workspaces-plugin-toggles-header"
+								onClick={() =>
+									setShowPluginToggles(!showPluginToggles)
+								}
+							>
+								<span>
+									Plugin toggles
+									{Object.keys(pluginToggles).length > 0 &&
+										` (${Object.keys(pluginToggles).length})`}
+								</span>
+								<span>{showPluginToggles ? '▾' : '▸'}</span>
+							</button>
+							{showPluginToggles && (
+								<div className="obsidian-context-workspaces-plugin-toggles-list">
+									{installedPlugins.map((p) => {
+										const hasToggle =
+											pluginToggles[p.id] !== undefined;
+										const toggleValue =
+											pluginToggles[p.id] ?? p.enabled;
+										return (
+											<div
+												key={p.id}
+												className="obsidian-context-workspaces-plugin-toggle-row"
+											>
+												<label className="obsidian-context-workspaces-plugin-toggle-label">
+													<input
+														type="checkbox"
+														checked={hasToggle}
+														onChange={(e) => {
+															const next = {
+																...pluginToggles,
+															};
+															if (
+																e.target.checked
+															) {
+																next[p.id] =
+																	p.enabled;
+															} else {
+																delete next[
+																	p.id
+																];
+															}
+															setPluginToggles(
+																next,
+															);
+														}}
+													/>
+													<span>{p.name}</span>
+												</label>
+												{hasToggle && (
+													<select
+														value={
+															toggleValue
+																? 'enable'
+																: 'disable'
+														}
+														onChange={(e) => {
+															setPluginToggles({
+																...pluginToggles,
+																[p.id]:
+																	e.target
+																		.value ===
+																	'enable',
+															});
+														}}
+													>
+														<option value="enable">
+															Enable
+														</option>
+														<option value="disable">
+															Disable
+														</option>
+													</select>
+												)}
+											</div>
+										);
+									})}
+								</div>
+							)}
+						</div>
+					)}
 				</div>
 
 				<div className="obsidian-context-workspaces-modal-footer">

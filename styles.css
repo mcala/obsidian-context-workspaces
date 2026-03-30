@@ -2284,6 +2284,75 @@ div[style*="max-width: 90vw"] .obsidian-context-workspaces-edit-modal,
 	}
 }
 
+/* Plugin toggles section */
+.obsidian-context-workspaces-plugin-toggles {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	overflow: hidden;
+}
+
+.obsidian-context-workspaces-plugin-toggles-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	width: 100%;
+	padding: 8px 12px;
+	background: var(--background-secondary);
+	border: none;
+	color: var(--text-muted);
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.obsidian-context-workspaces-plugin-toggles-header:hover {
+	color: var(--text-normal);
+	background: var(--background-modifier-hover);
+}
+
+.obsidian-context-workspaces-plugin-toggles-list {
+	max-height: 200px;
+	overflow-y: auto;
+	padding: 4px 0;
+}
+
+.obsidian-context-workspaces-plugin-toggle-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 4px 12px;
+	gap: 8px;
+}
+
+.obsidian-context-workspaces-plugin-toggle-row:hover {
+	background: var(--background-modifier-hover);
+}
+
+.obsidian-context-workspaces-plugin-toggle-label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 1;
+	min-width: 0;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.obsidian-context-workspaces-plugin-toggle-label span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.obsidian-context-workspaces-plugin-toggle-row select {
+	flex-shrink: 0;
+	padding: 2px 6px;
+	font-size: 12px;
+	border-radius: 4px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+	color: var(--text-normal);
+}
+
 /* SpaceEditModal responsive design */
 @media (max-width: 600px) {
 	.obsidian-context-workspaces-edit-modal {
