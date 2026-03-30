@@ -4,7 +4,12 @@ import { type App, Modal, Notice } from 'obsidian';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import type { EmojiData, ThemeMode } from '../types';
-import { getAvailableThemes, getCurrentTheme, getCurrentThemeModeForUI } from '../utils/obsidian-utils';
+import {
+	getAvailableThemes,
+	getCurrentTheme,
+	getCurrentThemeModeForUI,
+	getInstalledCommunityPlugins,
+} from '../utils/obsidian-utils';
 import { EmojiPicker } from './EmojiPicker';
 
 interface SpaceCreateModalProps {
@@ -26,6 +31,7 @@ export class SpaceCreateModal extends Modal {
 	private themeMode: ThemeMode = 'system';
 	private themeSelectEl: HTMLSelectElement | null = null;
 	private themeModeSelectEl: HTMLSelectElement | null = null;
+	private pluginToggles: Record<string, boolean> = {};
 
 	constructor(app: unknown, onSubmit: SpaceCreateModalProps['onSubmit']) {
 		super(app as App);
@@ -151,6 +157,101 @@ export class SpaceCreateModal extends Modal {
 			this.description = target.value;
 		});
 
+		// Plugin toggles section
+		const plugins = getInstalledCommunityPlugins(this.app);
+		if (plugins.length > 0) {
+			const togglesContainer = modalContent.createDiv(
+				'obsidian-context-workspaces-plugin-toggles',
+			);
+			const togglesHeader = togglesContainer.createEl('button', {
+				cls: 'obsidian-context-workspaces-plugin-toggles-header',
+			});
+			const headerLabel = togglesHeader.createEl('span', {
+				text: 'Plugin toggles',
+			});
+			const headerArrow = togglesHeader.createEl('span', { text: '▸' });
+			let listEl: HTMLDivElement | null = null;
+
+			togglesHeader.addEventListener('click', () => {
+				if (listEl) {
+					listEl.remove();
+					listEl = null;
+					headerArrow.textContent = '▸';
+				} else {
+					listEl = togglesContainer.createDiv(
+						'obsidian-context-workspaces-plugin-toggles-list',
+					);
+					headerArrow.textContent = '▾';
+					for (const p of plugins) {
+						const row = listEl.createDiv(
+							'obsidian-context-workspaces-plugin-toggle-row',
+						);
+						const label = row.createEl('label', {
+							cls: 'obsidian-context-workspaces-plugin-toggle-label',
+						});
+						const checkbox = label.createEl('input', {
+							type: 'checkbox',
+						});
+						checkbox.checked = this.pluginToggles[p.id] !== undefined;
+						label.createEl('span', { text: p.name });
+
+						let selectEl: HTMLSelectElement | null = null;
+						if (checkbox.checked) {
+							selectEl = row.createEl('select');
+							selectEl.createEl('option', {
+								text: 'Enable',
+								value: 'enable',
+							});
+							selectEl.createEl('option', {
+								text: 'Disable',
+								value: 'disable',
+							});
+							selectEl.value = this.pluginToggles[p.id]
+								? 'enable'
+								: 'disable';
+							selectEl.addEventListener('change', () => {
+								this.pluginToggles[p.id] =
+									selectEl?.value === 'enable';
+								this.updateToggleCount(headerLabel);
+							});
+						}
+
+						checkbox.addEventListener('change', () => {
+							if (checkbox.checked) {
+								this.pluginToggles[p.id] = p.enabled;
+								if (!selectEl) {
+									selectEl = row.createEl('select');
+									selectEl.createEl('option', {
+										text: 'Enable',
+										value: 'enable',
+									});
+									selectEl.createEl('option', {
+										text: 'Disable',
+										value: 'disable',
+									});
+									selectEl.value = p.enabled
+										? 'enable'
+										: 'disable';
+									selectEl.addEventListener('change', () => {
+										this.pluginToggles[p.id] =
+											selectEl?.value === 'enable';
+										this.updateToggleCount(headerLabel);
+									});
+								}
+							} else {
+								delete this.pluginToggles[p.id];
+								if (selectEl) {
+									selectEl.remove();
+									selectEl = null;
+								}
+							}
+							this.updateToggleCount(headerLabel);
+						});
+					}
+				}
+			});
+		}
+
 		// Focus on name input
 		setTimeout(() => {
 			this.nameInput.focus();
@@ -185,6 +286,11 @@ export class SpaceCreateModal extends Modal {
 		}
 	}
 
+	private updateToggleCount(label: HTMLSpanElement) {
+		const count = Object.keys(this.pluginToggles).length;
+		label.textContent = count > 0 ? `Plugin toggles (${count})` : 'Plugin toggles';
+	}
+
 	private handleSubmit() {
 		const trimmedName = this.name.trim();
 		const trimmedIcon = this.icon.trim();
@@ -206,6 +312,10 @@ export class SpaceCreateModal extends Modal {
 				description: this.description.trim(),
 				theme: themeToSave,
 				themeMode: this.themeMode,
+				pluginToggles:
+					Object.keys(this.pluginToggles).length > 0
+						? this.pluginToggles
+						: undefined,
 			};
 
 			this.onSubmit(JSON.stringify(submitData));

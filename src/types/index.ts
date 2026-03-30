@@ -51,6 +51,7 @@ export interface SpaceConfig {
 	themeMode?: ThemeMode; // Theme mode
 	description?: string; // Space description
 	createdAt?: number; // Creation timestamp
+	pluginToggles?: Record<string, boolean>; // Per-space community plugin enable/disable
 }
 
 export interface ContextWorkspacesSettings {

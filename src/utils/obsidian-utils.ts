@@ -632,3 +632,81 @@ export function getOriginalObsidianTheme(): string | null {
 export function getOriginalObsidianThemeMode(): ThemeMode | null {
 	return originalObsidianThemeMode;
 }
+
+// ===== Community Plugin Management =====
+
+interface CommunityPluginManifest {
+	id: string;
+	name: string;
+	description?: string;
+}
+
+interface CommunityPluginsManager {
+	manifests: Record<string, CommunityPluginManifest>;
+	enabledPlugins: Set<string>;
+	enablePlugin(id: string): Promise<void>;
+	disablePlugin(id: string): Promise<void>;
+}
+
+/**
+ * Get the community plugins manager from the app instance.
+ */
+function getCommunityPlugins(app: App): CommunityPluginsManager | null {
+	// @ts-expect-error - Obsidian internal API access
+	const plugins = app.plugins as CommunityPluginsManager | undefined;
+	if (plugins?.manifests && plugins.enabledPlugins) {
+		return plugins;
+	}
+	return null;
+}
+
+/**
+ * Get list of installed community plugins (id, name, enabled status).
+ * Excludes this plugin (context-workspaces) from the list.
+ */
+export function getInstalledCommunityPlugins(
+	app: App,
+): { id: string; name: string; enabled: boolean }[] {
+	const plugins = getCommunityPlugins(app);
+	if (!plugins) return [];
+
+	return Object.values(plugins.manifests)
+		.filter((m) => m.id !== 'context-workspaces')
+		.map((m) => ({
+			id: m.id,
+			name: m.name,
+			enabled: plugins.enabledPlugins.has(m.id),
+		}))
+		.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Apply plugin toggles for a space. Only toggles plugins explicitly listed.
+ */
+export async function applyPluginToggles(
+	app: App,
+	toggles: Record<string, boolean>,
+): Promise<void> {
+	const plugins = getCommunityPlugins(app);
+	if (!plugins) return;
+
+	for (const [pluginId, shouldEnable] of Object.entries(toggles)) {
+		// Skip plugins that aren't installed
+		if (!plugins.manifests[pluginId]) continue;
+
+		const isEnabled = plugins.enabledPlugins.has(pluginId);
+		if (shouldEnable && !isEnabled) {
+			try {
+				await plugins.enablePlugin(pluginId);
+			} catch (error) {
+				console.error(`Failed to enable plugin ${pluginId}:`, error);
+			}
+		} else if (!shouldEnable && isEnabled) {
+			try {
+				await plugins.disablePlugin(pluginId);
+			} catch (error) {
+				console.error(`Failed to disable plugin ${pluginId}:`, error);
+			}
+		}
+	}
+}
