@@ -1,3 +1,5 @@
+// ABOUTME: Drag-and-drop context wrapper using @dnd-kit for space reordering.
+// Provides sortable context and collision detection for the sidebar space list.
 import type { DragEndEvent } from '@dnd-kit/core';
 import { closestCenter, DndContext } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';

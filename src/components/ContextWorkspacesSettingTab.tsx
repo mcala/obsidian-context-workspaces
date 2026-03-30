@@ -1,3 +1,5 @@
+// ABOUTME: Plugin settings tab React component for configuring global preferences.
+// Manages sidebar view mode, space ordering, and per-space settings display.
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { type App, Notice } from 'obsidian';
@@ -201,7 +203,7 @@ export const ContextWorkspacesSettingTab: React.FC<ContextWorkspacesSettingTabPr
 		await plugin.saveSettings();
 		setSpaces(updatedSpaces);
 
-		plugin.updateSidebarSpacesOptimized();
+		plugin.updateSidebarSpaces();
 	};
 
 	const handleEditSpace = (spaceId: string) => {

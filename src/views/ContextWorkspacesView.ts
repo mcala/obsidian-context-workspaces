@@ -1,3 +1,5 @@
+// ABOUTME: Obsidian ItemView subclass hosting the React sidebar UI.
+// Manages the leaf lifecycle and bridges Obsidian's view system with React rendering.
 import { ItemView, type WorkspaceLeaf } from 'obsidian';
 import React from 'react';
 import { SidebarManager as ReactSidebarManager } from '../components/SidebarManager';

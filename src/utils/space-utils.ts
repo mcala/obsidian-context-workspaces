@@ -1,3 +1,5 @@
+// ABOUTME: Space manipulation utilities - ID generation, name parsing, search, validation.
+// Pure functions operating on SpaceConfig data without Obsidian API dependencies.
 import type { SpaceConfig, ThemeMode } from '../types';
 
 /**

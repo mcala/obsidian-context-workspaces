@@ -1,4 +1,5 @@
-// Obsidian API mocking
+// ABOUTME: Mock implementations of Obsidian API classes and objects for testing.
+// Provides Notice, Modal, Plugin, App mocks and DOM helper utilities.
 
 interface CreateElementOptions {
 	cls?: string;
@@ -14,7 +15,7 @@ export class Notice {
 	// Notice functionality for testing
 }
 
-// DOM 요소에 Obsidian 메서드 추가하는 헬퍼 함수
+// Helper function to add Obsidian methods to DOM elements
 function addObsidianMethods(element: HTMLElement): ObsidianElement {
 	const el = element as ObsidianElement;
 	el.empty = () => {
@@ -67,10 +68,12 @@ function addObsidianMethods(element: HTMLElement): ObsidianElement {
 export class Modal {
 	app: unknown;
 	contentEl: ObsidianElement;
+	titleEl: ObsidianElement;
 
 	constructor(app: unknown) {
 		this.app = app;
 		this.contentEl = addObsidianMethods(document.createElement('div'));
+		this.titleEl = addObsidianMethods(document.createElement('div'));
 	}
 
 	open() {
@@ -79,6 +82,26 @@ export class Modal {
 
 	close() {
 		// Modal close logic
+	}
+}
+
+export class ItemView {
+	leaf: unknown;
+	containerEl: ObsidianElement;
+	contentEl: ObsidianElement;
+
+	constructor(leaf: unknown) {
+		this.leaf = leaf;
+		this.containerEl = addObsidianMethods(document.createElement('div'));
+		this.contentEl = addObsidianMethods(document.createElement('div'));
+	}
+
+	getViewType(): string {
+		return '';
+	}
+
+	getDisplayText(): string {
+		return '';
 	}
 }
 
@@ -98,9 +121,47 @@ export class Plugin {
 	async saveData(data: Record<string, unknown>) {
 		this.settings = data;
 	}
+
+	registerInterval(_id: number): number {
+		return _id;
+	}
+
+	registerView(_type: string, _viewCreator: unknown): void {
+		// no-op
+	}
+
+	registerEvent(_event: unknown): void {
+		// no-op
+	}
+
+	addRibbonIcon(_icon: string, _title: string, _callback: () => void): void {
+		// no-op
+	}
+
+	addCommand(_command: unknown): void {
+		// no-op
+	}
+
+	addSettingTab(_tab: unknown): void {
+		// no-op
+	}
 }
 
-// App 모킹
+export class PluginSettingTab {
+	app: unknown;
+	plugin: unknown;
+	containerEl: ObsidianElement;
+
+	constructor(app: unknown, plugin: unknown) {
+		this.app = app;
+		this.plugin = plugin;
+		this.containerEl = addObsidianMethods(document.createElement('div'));
+	}
+}
+
+export type WorkspaceLeaf = unknown;
+
+// App mock
 export const mockApp = {
 	workspace: {
 		on: jest.fn(),
@@ -136,11 +197,13 @@ export const mockApp = {
 			dark: {},
 			light: {},
 		},
-		setTheme: jest.fn(),
+		setTheme: jest.fn((themeName: string) => {
+			mockApp.customCss.theme = themeName;
+		}),
 	},
 };
 
-// TFile 타입 모킹
+// TFile type mock
 export interface TFile {
 	path: string;
 	name: string;

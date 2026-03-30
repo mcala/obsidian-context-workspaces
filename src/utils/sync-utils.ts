@@ -1,3 +1,5 @@
+// ABOUTME: Bidirectional synchronization between Context Workspaces and Obsidian's internal workspace API.
+// Handles importing workspaces from Obsidian, creating workspaces in Obsidian, and conflict resolution.
 import type { App } from 'obsidian';
 import type { ContextWorkspacesSettings } from '../types';
 import { createObsidianWorkspace, getObsidianWorkspaceNames } from './obsidian-utils';

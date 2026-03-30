@@ -1,3 +1,5 @@
+// ABOUTME: Obsidian API interactions - workspace CRUD, theme management, workspace load monitoring.
+// Provides bidirectional bridge between Context Workspaces plugin and Obsidian's internal APIs.
 import type { App } from 'obsidian';
 import type {
 	ContextWorkspacesPluginLike,
@@ -9,7 +11,7 @@ import type {
  * Get Obsidian's internal workspaces plugin
  */
 export function getWorkspacesPlugin(app: App) {
-	// @ts-expect-error - Obsidian 내부 API 접근
+	// @ts-expect-error - Obsidian internal API access
 	return app.internalPlugins.plugins.workspaces as {
 		enabled?: boolean;
 		instance?: WorkspacesInstance;
@@ -73,27 +75,27 @@ export async function createObsidianWorkspace(
 	try {
 		const workspaces = getWorkspacesPlugin(app);
 		if (workspaces?.enabled && workspaces.instance) {
-			// 현재 workspace의 상태를 저장하여 가져오기
+			// Save current workspace state to copy its structure
 			const tempWorkspaceId = `temp_${Date.now()}`;
 
-			// 현재 상태를 임시 workspace로 저장
+			// Save current state to a temporary workspace
 			workspaces.instance.saveWorkspace(tempWorkspaceId);
 
-			// 저장된 현재 상태를 가져와서 복사
+			// Get the saved current state and copy it
 			const currentWorkspace = workspaces.instance.workspaces[tempWorkspaceId];
 			let workspaceStructure: Record<string, unknown> & { name: string };
 
 			if (currentWorkspace && typeof currentWorkspace === 'object') {
-				// 현재 workspace의 구조를 복사하되, name만 변경
+				// Copy current workspace structure, only changing the name
 				workspaceStructure = {
 					...currentWorkspace,
 					name: workspaceName,
 				} as Record<string, unknown> & { name: string };
 
-				// 임시 workspace 삭제
+				// Delete temporary workspace
 				delete workspaces.instance.workspaces[tempWorkspaceId];
 			} else {
-				// 현재 workspace가 없는 경우 기본 구조 사용
+				// Use default structure if no current workspace exists
 				workspaceStructure = {
 					name: workspaceName,
 					main: {
@@ -116,7 +118,7 @@ export async function createObsidianWorkspace(
 
 			workspaces.instance.workspaces[workspaceId] = workspaceStructure;
 
-			// Workspace 저장
+			// Save workspace
 			await workspaces.instance.saveData();
 		}
 	} catch (error) {
@@ -270,59 +272,104 @@ export function getCurrentTheme(app: App): string {
 }
 
 /**
- * Set theme
+ * Core theme application logic shared by persistent and temporary setters.
+ * persist=true saves to vault config; persist=false applies without saving.
+ */
+function applyThemeCore(app: App, themeName: string, persist: boolean): void {
+	// Method 1: Use customCss.setTheme if available (safest method)
+	// @ts-expect-error - Obsidian internal API access
+	const customCss = app.customCss;
+	if (customCss?.setTheme && typeof customCss.setTheme === 'function') {
+		customCss.setTheme(themeName);
+		return;
+	}
+
+	// Method 2: Use Obsidian's built-in theme switching if available
+	// @ts-expect-error - Obsidian internal API access
+	if (app.internalPlugins?.plugins?.theme?.instance?.setTheme) {
+		// @ts-expect-error - Obsidian internal API access
+		app.internalPlugins.plugins.theme.instance.setTheme(themeName);
+		return;
+	}
+
+	// Method 3: Apply theme directly
+	if (persist) {
+		// Update vault config and save
+		const vaultConfig = (app.vault as { config?: { theme?: string } }).config;
+		if (vaultConfig && vaultConfig.theme !== themeName) {
+			vaultConfig.theme = themeName;
+			void (app.vault as unknown as { saveConfig(): Promise<void> }).saveConfig();
+
+			const workspace = app.workspace as { trigger?: (event: string) => void };
+			if (workspace.trigger) {
+				workspace.trigger('css-change');
+			}
+		}
+	} else {
+		// Apply without saving config
+		if (customCss?.theme !== undefined) {
+			customCss.theme = themeName;
+			const workspace = app.workspace as { trigger?: (event: string) => void };
+			if (workspace.trigger) {
+				workspace.trigger('css-change');
+			}
+		}
+	}
+}
+
+/**
+ * Core theme mode application logic shared by persistent and temporary setters.
+ * persist=true saves to vault config; persist=false applies without saving.
+ */
+function applyThemeModeCore(app: App, mode: ThemeMode, persist: boolean): void {
+	const body = document.body;
+	const currentMode = getCurrentThemeMode(app);
+
+	if (currentMode === mode) {
+		return;
+	}
+
+	// Method 1: Use Obsidian's built-in theme mode switching if available
+	// @ts-expect-error - Obsidian internal API access
+	if (app.internalPlugins?.plugins?.theme?.instance?.setThemeMode) {
+		// @ts-expect-error - Obsidian internal API access
+		app.internalPlugins.plugins.theme.instance.setThemeMode(mode);
+		return;
+	}
+
+	// Method 2: Manual class manipulation
+	if (mode === 'dark') {
+		body.classList.remove('theme-light');
+		body.classList.add('theme-dark');
+	} else if (mode === 'light') {
+		body.classList.remove('theme-dark');
+		body.classList.add('theme-light');
+	} else if (mode === 'system') {
+		body.classList.remove('theme-dark', 'theme-light');
+		const isDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
+		body.classList.add(isDarkMode ? 'theme-dark' : 'theme-light');
+	}
+
+	if (persist) {
+		const vaultConfig = (app.vault as { config?: { themeMode?: string } }).config;
+		if (vaultConfig) {
+			vaultConfig.themeMode = mode;
+			void (app.vault as unknown as { saveConfig(): Promise<void> }).saveConfig();
+		}
+	}
+
+	const workspace = app.workspace as { trigger?: (event: string) => void };
+	if (workspace.trigger) {
+		workspace.trigger('css-change');
+	}
+}
+
+/**
+ * Set theme (persists to vault config)
  */
 export async function setTheme(app: App, themeName: string): Promise<void> {
 	try {
-		// Method 1: Use customCss.setTheme if available (safest method)
-		// @ts-expect-error - Obsidian internal API access
-		const customCss = app.customCss;
-		if (customCss?.setTheme && typeof customCss.setTheme === 'function') {
-			customCss.setTheme(themeName);
-			return;
-		}
-
-		// Method 2: Use Obsidian's built-in theme switching if available
-		// @ts-expect-error - Obsidian internal API access
-		if (app.internalPlugins?.plugins?.theme?.instance?.setTheme) {
-			// @ts-expect-error - Obsidian internal API access
-			app.internalPlugins.plugins.theme.instance.setTheme(themeName);
-			return;
-		}
-
-		// Method 3: Update vault config directly (with safety checks)
-		const vaultConfig = (app.vault as { config?: { theme?: string } }).config;
-		if (vaultConfig) {
-			// Only change if the theme is actually different
-			if (vaultConfig.theme !== themeName) {
-				vaultConfig.theme = themeName;
-				await (app.vault as unknown as { saveConfig(): Promise<void> }).saveConfig();
-
-				// Trigger theme change event
-				const workspace = app.workspace as { trigger?: (event: string) => void };
-				if (workspace.trigger) {
-					workspace.trigger('css-change');
-				}
-
-				
-				// Force Obsidian to refresh the theme immediately
-				setTimeout(() => {
-					// Trigger additional events to ensure theme is applied
-					const event = new CustomEvent('theme-change', { detail: { theme: themeName } });
-					document.dispatchEvent(event);
-					
-					// Force a re-render of the workspace
-					if (workspace.trigger) {
-						workspace.trigger('resize');
-					}
-				}, 50);
-			}
-			return;
-		}
-
-		// Method 4: Fallback - try to reload the page theme
-		console.warn('Using fallback theme setting method');
-		throw new Error('Unable to set theme - no supported method available');
+		applyThemeCore(app, themeName, true);
 	} catch (error) {
 		console.error('Failed to set theme:', error);
 		throw error;
@@ -374,73 +421,11 @@ export function getCurrentThemeModeForUI(): 'light' | 'dark' {
 }
 
 /**
- * Set theme mode
+ * Set theme mode (persists to vault config)
  */
 export async function setThemeMode(app: App, mode: ThemeMode): Promise<void> {
 	try {
-		const body = document.body;
-		const currentMode = getCurrentThemeMode(app);
-
-		// Only change if the mode is actually different
-		if (currentMode === mode) {
-			return;
-		}
-
-		// Use Obsidian's built-in theme mode switching if available
-		// @ts-expect-error - Obsidian internal API access
-		if (app.internalPlugins?.plugins?.theme?.instance?.setThemeMode) {
-			// @ts-expect-error - Obsidian internal API access
-			app.internalPlugins.plugins.theme.instance.setThemeMode(mode);
-			return;
-		}
-
-		// Fallback: Manual class manipulation
-		if (mode === 'dark') {
-			body.classList.remove('theme-light');
-			body.classList.add('theme-dark');
-		} else if (mode === 'light') {
-			body.classList.remove('theme-dark');
-			body.classList.add('theme-light');
-		} else if (mode === 'system') {
-			// system mode - Remove both classes and apply system preference
-			body.classList.remove('theme-dark', 'theme-light');
-
-			// Apply system preference
-			const isDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
-			if (isDarkMode) {
-				body.classList.add('theme-dark');
-			} else {
-				body.classList.add('theme-light');
-			}
-		}
-
-		// Update config for persistence
-		const vaultConfig = (app.vault as { config?: { themeMode?: string } }).config;
-		if (vaultConfig) {
-			vaultConfig.themeMode = mode;
-			await (app.vault as unknown as { saveConfig(): Promise<void> }).saveConfig();
-		}
-
-		// Trigger theme change events
-		const workspace = app.workspace as { trigger?: (event: string) => void };
-		if (workspace.trigger) {
-			workspace.trigger('css-change');
-		}
-
-		// Dispatch custom event for theme mode change
-		window.dispatchEvent(new CustomEvent('theme-mode-change', { detail: { mode } }));
-		
-		// Force Obsidian to refresh the theme mode immediately
-		setTimeout(() => {
-			// Trigger additional events to ensure theme mode is applied
-			const event = new CustomEvent('theme-change', { detail: { mode } });
-			document.dispatchEvent(event);
-			
-			// Force a re-render of the workspace
-			if (workspace.trigger) {
-				workspace.trigger('resize');
-			}
-		}, 50);
+		applyThemeModeCore(app, mode, true);
 	} catch (error) {
 		console.error('Failed to set theme mode:', error);
 		throw error;
@@ -448,7 +433,7 @@ export async function setThemeMode(app: App, mode: ThemeMode): Promise<void> {
 }
 
 /**
- * Apply space theme settings
+ * Apply space theme settings (temporary - does not persist to vault config)
  */
 export function applySpaceTheme(
 	app: App,
@@ -456,160 +441,28 @@ export function applySpaceTheme(
 	themeMode?: ThemeMode
 ): void {
 	try {
-		const changes: string[] = [];
-
 		// Apply theme if specified
 		if (theme !== undefined) {
 			let themeToApply: string;
-			
+
 			if (theme === '' || !theme.trim()) {
-				// "Use Obsidian theme" option selected - use original Obsidian theme
 				themeToApply = getOriginalObsidianTheme() || getCurrentTheme(app);
 			} else {
-				// Specific theme selected
 				themeToApply = theme.trim();
 			}
-			
+
 			const currentTheme = getCurrentTheme(app);
 			if (currentTheme !== themeToApply) {
-				// Apply theme without changing Obsidian's default theme setting
-				setThemeTemporarily(app, themeToApply);
-				changes.push(`Theme: ${themeToApply}`);
+				applyThemeCore(app, themeToApply, false);
 			}
 		}
 
 		// Apply mode if specified (including system mode)
 		if (themeMode) {
-			const currentMode = getCurrentThemeMode(app);
-			if (currentMode !== themeMode) {
-				// Apply theme mode without changing Obsidian's default theme mode setting
-				setThemeModeTemporarily(app, themeMode);
-				changes.push(`Mode: ${themeMode}`);
-			}
+			applyThemeModeCore(app, themeMode, false);
 		}
 	} catch (error) {
 		console.error('Failed to apply space theme:', error);
-		throw error;
-	}
-}
-
-/**
- * Set theme temporarily without changing Obsidian's default theme setting
- */
-function setThemeTemporarily(app: App, themeName: string): void {
-	try {
-		// Method 1: Use customCss.setTheme if available (safest method)
-		// @ts-expect-error - Obsidian internal API access
-		const customCss = app.customCss;
-		if (customCss?.setTheme && typeof customCss.setTheme === 'function') {
-			customCss.setTheme(themeName);
-			return;
-		}
-
-		// Method 2: Use Obsidian's built-in theme switching if available
-		// @ts-expect-error - Obsidian internal API access
-		if (app.internalPlugins?.plugins?.theme?.instance?.setTheme) {
-			// @ts-expect-error - Obsidian internal API access
-			app.internalPlugins.plugins.theme.instance.setTheme(themeName);
-			return;
-		}
-
-		// Method 3: Apply theme without saving to config (temporary change)
-		if (customCss?.theme) {
-			customCss.theme = themeName;
-			
-			// Trigger theme change event without saving config
-			const workspace = app.workspace as { trigger?: (event: string) => void };
-			if (workspace.trigger) {
-				workspace.trigger('css-change');
-			}
-
-			// Force Obsidian to refresh the theme immediately
-			setTimeout(() => {
-				// Trigger additional events to ensure theme is applied
-				const event = new CustomEvent('theme-change', { detail: { theme: themeName } });
-				document.dispatchEvent(event);
-				
-				// Force a re-render of the workspace
-				if (workspace.trigger) {
-					workspace.trigger('resize');
-				}
-			}, 50);
-			return;
-		}
-
-		// Method 4: Fallback - try to reload the page theme
-		console.warn('Using fallback temporary theme setting method');
-		throw new Error('Unable to set theme temporarily - no supported method available');
-	} catch (error) {
-		console.error('Failed to set theme temporarily:', error);
-		throw error;
-	}
-}
-
-/**
- * Set theme mode temporarily without changing Obsidian's default theme mode setting
- */
-function setThemeModeTemporarily(app: App, mode: ThemeMode): void {
-	try {
-		const body = document.body;
-		const currentMode = getCurrentThemeMode(app);
-
-		// Only change if the mode is actually different
-		if (currentMode === mode) {
-			return;
-		}
-
-		// Use Obsidian's built-in theme mode switching if available
-		// @ts-expect-error - Obsidian internal API access
-		if (app.internalPlugins?.plugins?.theme?.instance?.setThemeMode) {
-			// @ts-expect-error - Obsidian internal API access
-			app.internalPlugins.plugins.theme.instance.setThemeMode(mode);
-			return;
-		}
-
-		// Fallback: Manual class manipulation without saving to config
-		if (mode === 'dark') {
-			body.classList.remove('theme-light');
-			body.classList.add('theme-dark');
-		} else if (mode === 'light') {
-			body.classList.remove('theme-dark');
-			body.classList.add('theme-light');
-		} else if (mode === 'system') {
-			// system mode - Remove both classes and apply system preference
-			body.classList.remove('theme-dark', 'theme-light');
-
-			// Apply system preference
-			const isDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
-			if (isDarkMode) {
-				body.classList.add('theme-dark');
-			} else {
-				body.classList.add('theme-light');
-			}
-		}
-
-		// Trigger theme change events without saving config
-		const workspace = app.workspace as { trigger?: (event: string) => void };
-		if (workspace.trigger) {
-			workspace.trigger('css-change');
-		}
-
-		// Dispatch custom event for theme mode change
-		window.dispatchEvent(new CustomEvent('theme-mode-change', { detail: { mode } }));
-		
-		// Force Obsidian to refresh the theme mode immediately
-		setTimeout(() => {
-			// Trigger additional events to ensure theme mode is applied
-			const event = new CustomEvent('theme-change', { detail: { mode } });
-			document.dispatchEvent(event);
-			
-			// Force a re-render of the workspace
-			if (workspace.trigger) {
-				workspace.trigger('resize');
-			}
-		}, 50);
-	} catch (error) {
-		console.error('Failed to set theme mode temporarily:', error);
 		throw error;
 	}
 }
@@ -704,7 +557,7 @@ export function backupThemeState(app: App): void {
 }
 
 /**
- * Restore theme state from backup (restore to original Obsidian theme, not workspace-specific theme)
+ * Restore theme state from backup (async, persists to vault config)
  */
 export async function restoreThemeState(app: App): Promise<void> {
 	try {
@@ -712,28 +565,49 @@ export async function restoreThemeState(app: App): Promise<void> {
 			return;
 		}
 
-		const changes: string[] = [];
-
-		// Restore to original Obsidian theme (not the backed up workspace-specific theme)
 		if (originalObsidianTheme) {
 			const currentTheme = getCurrentTheme(app);
 			if (currentTheme !== originalObsidianTheme) {
 				await setTheme(app, originalObsidianTheme);
-				changes.push(`Theme: ${originalObsidianTheme}`);
 			}
 		}
 
-		// Restore to original Obsidian theme mode
 		if (originalObsidianThemeMode) {
 			const currentMode = getCurrentThemeMode(app);
 			if (currentMode !== originalObsidianThemeMode) {
 				await setThemeMode(app, originalObsidianThemeMode);
-				changes.push(`Mode: ${originalObsidianThemeMode}`);
 			}
 		}
 	} catch (error) {
 		console.error('Failed to restore theme state:', error);
 		throw error;
+	}
+}
+
+/**
+ * Restore theme state synchronously (for use in onunload). Applies without persisting.
+ */
+export function restoreThemeStateSync(app: App): void {
+	try {
+		if (!originalObsidianTheme && !originalObsidianThemeMode) {
+			return;
+		}
+
+		if (originalObsidianTheme) {
+			const currentTheme = getCurrentTheme(app);
+			if (currentTheme !== originalObsidianTheme) {
+				applyThemeCore(app, originalObsidianTheme, false);
+			}
+		}
+
+		if (originalObsidianThemeMode) {
+			const currentMode = getCurrentThemeMode(app);
+			if (currentMode !== originalObsidianThemeMode) {
+				applyThemeModeCore(app, originalObsidianThemeMode, false);
+			}
+		}
+	} catch (error) {
+		console.error('Failed to restore theme state synchronously:', error);
 	}
 }
 

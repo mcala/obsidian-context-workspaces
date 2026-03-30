@@ -1,3 +1,5 @@
+// ABOUTME: Simple confirmation dialog extending Obsidian's Modal class.
+// Used for destructive actions like space deletion that need user confirmation.
 import { type App, Modal } from 'obsidian';
 
 export class ConfirmModal extends Modal {

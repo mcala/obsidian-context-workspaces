@@ -1,3 +1,5 @@
+// ABOUTME: Help modal component displaying keyboard shortcuts and usage information.
+// Rendered as a React overlay when the user triggers the help action.
 import type React from 'react';
 
 interface HelpModalProps {

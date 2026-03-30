@@ -1,3 +1,5 @@
+// ABOUTME: Obsidian wrapper classes that bridge React components into Obsidian's Modal/SettingTab system.
+// Each wrapper mounts a React root inside Obsidian's native UI containers.
 import { type App, Modal, type Plugin, PluginSettingTab } from 'obsidian';
 import React from 'react';
 import { ContextWorkspacesSettingTab as ReactContextWorkspacesSettingTab } from '../components/ContextWorkspacesSettingTab';

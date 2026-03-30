@@ -1,3 +1,5 @@
+// ABOUTME: Workspace deletion detection with multi-step safety checks.
+// Prevents false positives when Obsidian workspaces disappear from the internal API.
 import type { App } from 'obsidian';
 import type { ContextWorkspacesSettings } from '../types';
 import { getObsidianWorkspaceNames } from './obsidian-utils';

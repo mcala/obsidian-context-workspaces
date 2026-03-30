@@ -1,3 +1,5 @@
+// ABOUTME: React rendering utilities for embedding React components inside Obsidian DOM.
+// Manages React root lifecycle (mount, update, unmount) for the plugin's UI components.
 import type React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
