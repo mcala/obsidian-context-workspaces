@@ -1,3 +1,6 @@
+// ABOUTME: Core type definitions for the Context Workspaces plugin.
+// Defines SpaceConfig, settings, theme types, and Obsidian workspace API interfaces.
+
 // ===== Common Type Definitions =====
 
 // Theme mode type
@@ -75,7 +78,6 @@ export interface ContextWorkspacesPlugin {
 	openSpaceManager(): void;
 	deleteSpace(spaceId: string): Promise<void>;
 	updateSidebarSpaces(): void;
-	updateSidebarSpacesOptimized(): void;
 	onSpaceOrderChanged(newSpaceOrder: string[]): void;
 	searchSpaces(query: string): string[];
 	// Workspace API synchronization methods

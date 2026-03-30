@@ -1,3 +1,5 @@
+// ABOUTME: Barrel export file for all React UI components.
+// Re-exports components used by the plugin's views and modals.
 export { ConfirmModal } from './ConfirmModal';
 export { ContextWorkspacesSettingTab } from './ContextWorkspacesSettingTab';
 export { DndProvider } from './DndProvider';

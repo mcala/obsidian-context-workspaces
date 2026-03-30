@@ -1,3 +1,5 @@
+// ABOUTME: Bulk space management interface for reordering, deleting, and editing spaces.
+// Provides a modal-based list view with batch operations on all spaces.
 import { type App, Notice } from 'obsidian';
 import type React from 'react';
 import { useState } from 'react';
@@ -29,7 +31,7 @@ export const SpaceManagerModal: React.FC<SpaceManagerModalProps> = ({
 		setSpaces(updatedSpaces);
 
 		// Update sidebar
-		void plugin.updateSidebarSpacesOptimized();
+		void plugin.updateSidebarSpaces();
 	};
 
 	const handleDeleteSpace = (spaceId: string) => {

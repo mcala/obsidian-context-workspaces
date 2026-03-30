@@ -11,7 +11,7 @@ if (typeof global.TextDecoder === 'undefined') {
 	global.TextDecoder = TextDecoder;
 }
 
-// DOM 환경 설정
+// DOM environment setup
 Object.defineProperty(window, 'matchMedia', {
 	writable: true,
 	value: jest.fn().mockImplementation((query: string) => ({

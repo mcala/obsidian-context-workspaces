@@ -1,3 +1,5 @@
+// ABOUTME: Main sidebar React component with drag-and-drop space reordering.
+// Renders space list in icon or list view mode with context menus and error boundaries.
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Notice } from 'obsidian';

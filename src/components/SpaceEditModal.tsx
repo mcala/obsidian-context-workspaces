@@ -1,3 +1,5 @@
+// ABOUTME: Space editing React component for modifying name, icon, theme, and description.
+// Rendered inline in the sidebar when a space's edit action is triggered.
 import { type App, Notice } from 'obsidian';
 import type React from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -118,7 +120,7 @@ export const SpaceEditModal: React.FC<SpaceEditModalProps> = ({
 			updatedSpace.description = description.trim() || undefined;
 
 			await plugin.saveSettings();
-			void plugin.updateSidebarSpacesOptimized();
+			void plugin.updateSidebarSpaces();
 
 			// Sync name change with Obsidian's internal workspace API
 			if (oldName !== trimmedName) {

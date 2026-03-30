@@ -1,10 +1,13 @@
-import { Notice, Plugin, type TFile } from 'obsidian';
+// ABOUTME: Main plugin class implementing Obsidian's Plugin lifecycle.
+// Manages space switching, workspace sync, theme application, and sidebar updates.
+import { Notice, Plugin } from 'obsidian';
 import type { ContextWorkspacesSettings } from './types';
 import { DEFAULT_SETTINGS } from './types';
 import { needsDeletionDetection, safeDeletionDetection } from './utils/deletion-detection-utils';
 import {
 	applySpaceTheme,
 	backupThemeState,
+	clearThemeStateBackup,
 	createObsidianWorkspace,
 	deleteObsidianWorkspace,
 	getExistingWorkspaces,
@@ -13,7 +16,7 @@ import {
 	isWorkspacesPluginEnabled,
 	loadWorkspaceState,
 	removeWorkspaceLoadMonitoring,
-	restoreThemeState,
+	restoreThemeStateSync,
 	saveWorkspaceState,
 	setupWorkspaceLoadMonitoring,
 	updateObsidianWorkspaceName,
@@ -76,12 +79,6 @@ export default class ContextWorkspacesPlugin extends Plugin {
 				}, 1000); // Wait 1 second before processing workspace changes
 			})
 		);
-		// File open event listener (for auto-connection feature)
-		this.registerEvent(
-			this.app.workspace.on('file-open', (file: TFile) => {
-				this.handleFileOpen(file);
-			})
-		);
 
 		// Add commands
 		this.addCommand({
@@ -128,7 +125,8 @@ export default class ContextWorkspacesPlugin extends Plugin {
 		// Setup workspace load monitoring for auto-switching
 		setupWorkspaceLoadMonitoring(this.app, this);
 
-		// Backup original Obsidian theme on plugin load
+		// Clear stale backup from previous session, then capture fresh state
+		clearThemeStateBackup();
 		backupThemeState(this.app);
 
 		// Apply current space theme on load
@@ -145,14 +143,8 @@ export default class ContextWorkspacesPlugin extends Plugin {
 		// Save current state
 		this.saveCurrentSpaceState();
 
-		// Restore original Obsidian theme before unloading
-		void (async () => {
-			try {
-				await restoreThemeState(this.app);
-			} catch (error) {
-				console.error('Failed to restore original Obsidian theme on unload:', error);
-			}
-		})();
+		// Restore original Obsidian theme synchronously before unloading
+		restoreThemeStateSync(this.app);
 
 		// Clear timeouts
 		clearTimeout(this.layoutChangeTimeout);
@@ -257,27 +249,17 @@ export default class ContextWorkspacesPlugin extends Plugin {
 			this.settings.currentSpaceId = spaceId;
 			await this.saveSettings();
 
-			// Apply space theme if configured (with error handling)
+			// Apply space theme or restore original
 			const space = this.settings.spaces[spaceId];
 			if (space && (space.theme || space.themeMode)) {
 				try {
 					applySpaceTheme(this.app, space.theme, space.themeMode);
 				} catch (error) {
 					console.error('Failed to apply space theme:', error);
-					// If theme application fails, restore to original Obsidian theme
-					try {
-						await restoreThemeState(this.app);
-					} catch (restoreError) {
-						console.error('Failed to restore theme state:', restoreError);
-					}
+					restoreThemeStateSync(this.app);
 				}
 			} else {
-				// If no theme is configured for this space, restore to original Obsidian theme
-				try {
-					await restoreThemeState(this.app);
-				} catch (restoreError) {
-					console.error('Failed to restore original theme:', restoreError);
-				}
+				restoreThemeStateSync(this.app);
 			}
 
 			// Load new space state
@@ -299,12 +281,7 @@ export default class ContextWorkspacesPlugin extends Plugin {
 			}
 		} catch (error) {
 			console.error(`Failed to switch to space ${spaceId}:`, error);
-			// If switching fails, try to restore theme state
-			try {
-				await restoreThemeState(this.app);
-			} catch (restoreError) {
-				console.error('Failed to restore theme state after switch failure:', restoreError);
-			}
+			restoreThemeStateSync(this.app);
 		} finally {
 			this.switchingToSpaceId = null;
 		}
@@ -491,10 +468,6 @@ export default class ContextWorkspacesPlugin extends Plugin {
 		}
 	}
 
-	handleFileOpen(_file: TFile) {
-		// Auto-connection feature removed
-	}
-
 	// Compatibility methods for sidebar manager
 	updateSidebarSpaces() {
 		setTimeout(() => {
@@ -506,16 +479,6 @@ export default class ContextWorkspacesPlugin extends Plugin {
 		}, 50);
 	}
 
-	updateSidebarSpacesOptimized() {
-		setTimeout(() => {
-			try {
-				this.getView()?.render();
-			} catch (error) {
-				console.error('Failed to update sidebar spaces optimized:', error);
-			}
-		}, 50);
-	}
-
 	applyCurrentSpaceTheme() {
 		const currentSpace = this.settings.spaces[this.settings.currentSpaceId];
 		if (currentSpace && (currentSpace.theme || currentSpace.themeMode)) {
@@ -523,25 +486,10 @@ export default class ContextWorkspacesPlugin extends Plugin {
 				applySpaceTheme(this.app, currentSpace.theme, currentSpace.themeMode);
 			} catch (error) {
 				console.error('Failed to apply current space theme:', error);
-				// If theme application fails, restore to original Obsidian theme
-				void (async () => {
-					try {
-						await restoreThemeState(this.app);
-					} catch (restoreError) {
-						console.error('Failed to restore theme state:', restoreError);
-					}
-				})();
-				throw error;
+				restoreThemeStateSync(this.app);
 			}
 		} else {
-			// If no theme is configured for current space, restore to original Obsidian theme
-			void (async () => {
-				try {
-					await restoreThemeState(this.app);
-				} catch (restoreError) {
-					console.error('Failed to restore original theme:', restoreError);
-				}
-			})();
+			restoreThemeStateSync(this.app);
 		}
 	}
 
@@ -794,7 +742,7 @@ export default class ContextWorkspacesPlugin extends Plugin {
 		}
 
 		// Set up periodic sync (every 30 seconds) only if sync is needed
-		setInterval(() => {
+		this.registerInterval(window.setInterval(() => {
 			void (async () => {
 				if (
 					needsSync(this.app, this.settings) ||
@@ -803,6 +751,6 @@ export default class ContextWorkspacesPlugin extends Plugin {
 					this.handleWorkspaceChange();
 				}
 			})();
-		}, 30000);
+		}, 30000));
 	}
 }

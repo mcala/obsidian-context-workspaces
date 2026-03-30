@@ -1,3 +1,5 @@
+// ABOUTME: Space creation modal with emoji picker and theme/mode selector.
+// Renders a React form inside an Obsidian Modal for configuring new spaces.
 import { type App, Modal, Notice } from 'obsidian';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';

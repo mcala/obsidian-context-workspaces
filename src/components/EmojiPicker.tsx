@@ -1,3 +1,5 @@
+// ABOUTME: Emoji picker component wrapping @emoji-mart for space icon selection.
+// Used in space create and edit modals to choose space icons.
 import data from '@emoji-mart/data';
 import Picker from '@emoji-mart/react';
 import type React from 'react';
